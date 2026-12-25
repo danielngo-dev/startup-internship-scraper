@@ -1,0 +1,56 @@
+"""Check every company's job board once and save new matching internships."""
+
+import csv
+import re
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+import boards
+import store
+
+FOLDER = Path(__file__).parent
+COMPANIES = FOLDER / "companies.csv"
+JOBS = FOLDER / "data" / "jobs.json"
+
+
+def read_companies(path=COMPANIES):
+    with open(path, newline="", encoding="utf-8") as file:
+        return list(csv.DictReader(file))
+
+
+def run(companies, path, now, fetch=boards.fetch_jobs, wait=1):
+    existing = store.load(path)
+    matches, loaded = [], {}
+    for number, company in enumerate(companies):
+        if number:
+            time.sleep(wait)
+        board = f"{company['board_type']}:{company['board_name']}"
+        jobs = fetch(company["board_type"], company["board_name"])
+        loaded[board] = {job["id"] for job in jobs}
+        for job in jobs:
+            if not re.search(r"\bintern\b", job["title"], re.I):  # Task 2 replaces this
+                continue
+            matches.append({
+                "id": job["id"],
+                "company": company["company"],
+                "industry": company["industry"],
+                "title": job["title"],
+                "role_type": "",
+                "location": "; ".join(job["locations"]),
+                "url": job["url"],
+                "first_seen": now,
+                "year_stated": "",
+                "open": True,
+                "source": job["source"],
+            })
+
+    all_jobs, new = store.merge(existing, matches, loaded, now)
+    changed = store.save(path, all_jobs)
+    for job in new:
+        print(f"NEW  {job['company']}: {job['title']} | {job['location']}")
+    print(f"{len(new)} new, {len(all_jobs)} saved in total. File {'updated' if changed else 'unchanged'}.")
+
+
+if __name__ == "__main__":
+    run(read_companies(), JOBS, datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))

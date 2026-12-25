@@ -26,13 +26,14 @@ ROLE_TYPES = [  # checked in this order; the first match wins
     ("quant", words(r"quant\w*|traders?|trading intern\w*|algorithmic trading")),
     ("ai", words(
         r"ai|ml|llms?|nlp|artificial intelligence|machine learning|deep learning|computer vision"
-        r"|reinforcement learning|applied scientist|research (scientist|engineer)"
+        r"|reinforcement learning|applied scientist|research (scientist|engineer|science)"
     )),
     ("data", words(r"data (scien\w+|engineer\w*|analy\w+)|analytics|business intelligence")),
     ("software", words(
         r"software|swe|sde|developers?|programmer|(full|front|back)[- ]?(stack|end)|web|mobile|ios|android"
-        r"|devops|site reliability|sre|(forward deployed|product|platform|infrastructure|security|cloud"
-        r"|systems|embedded|firmware) engineer\w*"
+        r"|devops|site reliability|sre|middleware|(forward deployed|product|platform|compiler|runtime|infrastructure|security|cloud"
+        r"|embedded|firmware) engineer\w*"
+        r"|systems engineer"  # but not "systems engineering", which is usually hardware
     )),
 ]
 
@@ -43,7 +44,8 @@ def find_role_type(title):
     for role_type, pattern in ROLE_TYPES:
         if pattern.search(title):
             return role_type
-    return None
+    # AI labs often use just "Research Intern". "UX Research Intern" does not start that way.
+    return "ai" if re.match(r"research intern", title, re.I) else None
 
 
 # ---------- Sentences ----------
@@ -76,6 +78,8 @@ def find_year(title, lines):
         return None, "the title says another year"
     if title_seasons and "summer" not in title_seasons:
         return None, "the title says another season"
+    if words(r"year at|(year|12-month)[- ]long|12[- ]months?").search(title):
+        return None, "it lasts a year, not a summer"
 
     stated = wanted in title_years
     summer = "summer" in title_seasons
@@ -87,15 +91,19 @@ def find_year(title, lines):
                  re.findall(rf"\b({SEASON})\s+(?:of\s+)?(20[2-3]\d)\b", line, re.I)]
         if ("summer", wanted) in dates:
             stated = summer = True
-        elif re.search(rf"\b{wanted} (summer|intern)", line, re.I):
-            stated = True
-        elif INTERNSHIP.search(line) and re.search(rf"\b{MONTH} {wanted}\b", line, re.I):
+        elif re.search(rf"\b(?:may|june) (?:\d{{1,2}},? )?{wanted}\b", line, re.I):  # a summer start date
+            stated = summer = True
+        elif wanted in line and re.search(r"\b(?:summer|intern|co-?op)", line, re.I):
             stated = True
         # "This internship is in summer 2026" counts. "Our 2026 interns loved it" does not.
         about_this_job = words(r"internship|intern|co-?op").search(line)
         about_the_past = words(r"interns|last|previous|past|alumni").search(line)
         if dates and about_this_job and not about_the_past:
             other_dates = other_dates or ("summer", wanted) not in dates
+        starts = re.search(rf"\b(?:start|begin)\w* (?:in |on )?{MONTH} (?:\d{{1,2}},? )?20[2-3]\d\b", line, re.I)
+        about_applying = re.search(r"\b(?:appl|review|recruit|interview)", line, re.I)
+        if starts and words(r"internship|available|months?|weeks?|\d+-weeks?").search(line) and not about_applying:
+            other_dates = True  # ignored below if a summer 2027 date is also given
 
     if other_dates and not summer:
         return None, "the description says another year or season"
@@ -109,7 +117,7 @@ HIGHER = re.compile(
     r"\b(?:PhDs?|PHD|[Dd]octora\w+|[Mm]aster'?s|MS|MSc|MEng|MBA"
     r"|(?:[Gg]raduate|[Aa]dvanced) (?:degree|student|school))\b"
 )
-STUDYING = words(r"pursuing|enrolled|working towards?|graduat(e|ing)|current(ly)? (a |an )?(student|bachelor'?s|undergraduate)")
+STUDYING = words(r"pursuing|enrolled|candidates?|working towards?|graduat(e|ing)|current(ly)? (a |an )?(student|bachelor'?s|undergraduate)")
 REQUIRED = words(
     r"pursuing|enrolled|candidates?|must (have|be)|requires?|required|working towards?"
     r"|current (phd|master'?s|ms|graduate)|graduat(e|ing)\b.*\bwith"
@@ -218,7 +226,7 @@ ABROAD = words(
     r"|uk|united kingdom|england|scotland|wales|london|manchester|edinburgh|ireland|dublin|france|paris"
     r"|germany|berlin|munich|hamburg|frankfurt|spain|madrid|barcelona|portugal|lisbon|italy|milan|rome"
     r"|netherlands|amsterdam|belgium|brussels|luxembourg|switzerland|zurich|zürich|geneva|austria|vienna"
-    r"|sweden|stockholm|norway|oslo|denmark|copenhagen|finland|helsinki|estonia|tallinn|latvia|lithuania|vilnius"
+    r"|sweden|stockholm|norway|oslo|denmark|copenhagen|finland|helsinki|iceland|reykjav[ií]k|estonia|tallinn|latvia|lithuania|vilnius"
     r"|poland|warsaw|krak[oó]w|czech\w*|prague|hungary|budapest|romania|bucharest|bulgaria|sofia|greece|athens"
     r"|serbia|belgrade|croatia|slovenia|slovakia|ukraine|kyiv|turkey|istanbul|israel|tel aviv|haifa"
     r"|uae|united arab emirates|dubai|abu dhabi|qatar|doha|saudi arabia|riyadh|egypt|cairo|nigeria|lagos"
@@ -230,19 +238,25 @@ ABROAD = words(
 )
 
 
+def is_us(place):
+    """True if this one place is clearly in the US."""
+    if US_NAMES.search(place):
+        return True
+    code = US_STATE_CODE.search(place)
+    return bool(code) and not (code[1] in NOT_THAT_STATE and NOT_THAT_STATE[code[1]].search(place))
+
+
 def is_abroad(place):
     """True only if this one place is clearly outside the US."""
-    if US_NAMES.search(place):
-        return False
-    code = US_STATE_CODE.search(place)
-    if code and not (code[1] in NOT_THAT_STATE and NOT_THAT_STATE[code[1]].search(place)):
-        return False
-    return bool(ABROAD.search(place))
+    return not is_us(place) and bool(ABROAD.search(place))
 
 
-def wrong_location(locations):
+def wrong_location(title, locations):
     places = [place for text in locations for place in re.split(r"[;|•]|\bor\b", text) if place.strip()]
-    if places and all(is_abroad(place) for place in places):
+    if any(is_us(place) for place in places):
+        return None
+    # The title helps when the location is vague, like "In-Office".
+    if is_abroad(title) or (places and all(is_abroad(place) for place in places)):
         return "no location is in the US"
     return None
 
@@ -259,7 +273,7 @@ def check(job):
         return None, "not a software, AI, data or quant role"
     lines = sentences(job["description"])
     year_stated, reason = find_year(title, lines)
-    reason = reason or wrong_location(job["locations"]) or wrong_degree(title, lines) or wrong_graduation(lines)
+    reason = reason or wrong_location(title, job["locations"]) or wrong_degree(title, lines) or wrong_graduation(lines)
     if reason:
         return None, reason
     return {"role_type": role_type, "year_stated": year_stated}, ""

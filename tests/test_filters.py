@@ -192,3 +192,67 @@ def test_a_dropped_job_comes_with_a_reason():
     match, reason = check(locations=["Berlin, Germany"])
     assert match is None
     assert "US" in reason
+
+
+# --- Mistakes found by reading real postings ---
+
+@pytest.mark.parametrize("title, role_type", [
+    ("Compiler Engineer Intern", "software"), ("Runtime Engineer Intern", "software"),
+    ("Middleware Intern [Summer 2027]", "software"),
+    ("Research Intern", "ai"), ("Research Internship — RL", "ai"), ("Research Science Intern", "ai"),
+])
+def test_less_common_role_names(title, role_type):
+    assert check(title=title)[0]["role_type"] == role_type
+
+
+def test_ux_research_is_not_an_ai_role():
+    assert not kept(title="UX Research Intern (Summer 2027)")
+
+
+def test_bachelors_candidates_are_accepted_next_to_masters_and_phd():
+    assert kept(description="Bachelor's, Master's or PhD candidate in computer science")
+
+
+def test_summer_dates_without_the_word_summer_count_as_2027():
+    match, _ = check(description="Dates:\nMay 17, 2027 - August 6, 2027")
+    assert match["year_stated"] == "2027"
+
+
+@pytest.mark.parametrize("line", [
+    "Available to relocate to New York City for 6-12 months starting October 2026",
+    "This 12-week internship begins in January 2027",
+])
+def test_a_start_date_outside_summer_2027_is_dropped(line):
+    assert not kept(description=line)
+
+
+@pytest.mark.parametrize("line", [
+    "We begin reviewing internship applications in September 2026",
+    "This 12-week internship begins in June 2027",
+])
+def test_other_start_dates_are_not_a_reason_to_drop(line):
+    assert kept(description=line)
+
+
+def test_a_year_long_program_is_not_a_summer_internship():
+    assert not kept(title="Year at Palantir - Software Engineer, Internship")
+
+
+def test_the_title_gives_the_place_when_the_location_does_not():
+    assert not kept(title="Software Engineer Intern (2027) - London, UK", locations=["In-Office"])
+    assert kept(title="Software Engineer Intern (2027) - Austin, TX", locations=["In-Office"])
+    assert kept(title="Software Engineer Intern, London Team", locations=["New York, NY"])
+
+
+def test_iceland_is_abroad():
+    assert not kept(locations=["Reykjavík"])
+
+
+def test_systems_engineering_is_a_hardware_field_but_systems_engineer_can_be_software():
+    assert not kept(title="Ground Systems Engineering Intern Summer 2027")
+    assert kept(title="Systems Engineer Intern Summer 2027")
+
+
+def test_any_internship_sentence_that_mentions_2027_states_the_year():
+    match, _ = check(description="This internship has a flexible start date in 2027.")
+    assert match["year_stated"] == "2027"

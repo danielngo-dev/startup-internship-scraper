@@ -1,1 +1,61 @@
 company,industry,board_type,board_name
+Anthropic,ai,greenhouse,anthropic
+OpenAI,ai,ashby,openai
+Scale AI,ai,greenhouse,scaleai
+Databricks,ai,greenhouse,databricks
+SambaNova,ai,greenhouse,sambanovasystems
+Mercor,ai,ashby,mercor
+Sierra,ai,ashby,sierra
+Modal,ai,ashby,modal
+Abridge,ai,ashby,abridge
+Snorkel AI,ai,greenhouse,snorkelai
+Labelbox,ai,greenhouse,labelbox
+Physical Intelligence,ai,ashby,physicalintelligence
+Perplexity,ai,ashby,perplexity
+Figure AI,ai,greenhouse,figureai
+Cognition,ai,ashby,cognition
+Glean,ai,greenhouse,gleanwork
+Together AI,ai,greenhouse,togetherai
+Baseten,ai,ashby,baseten
+Harvey,ai,ashby,harvey
+Decagon,ai,ashby,decagon
+Stripe,fintech,greenhouse,stripe
+Robinhood,fintech,greenhouse,robinhood
+Coinbase,fintech,greenhouse,coinbase
+Brex,fintech,greenhouse,brex
+Affirm,fintech,greenhouse,affirm
+Carta,fintech,greenhouse,carta
+Point72,fintech,greenhouse,point72
+Akuna Capital,fintech,greenhouse,akunacapital
+Ramp,fintech,ashby,ramp
+Chime,fintech,greenhouse,chime
+SoFi,fintech,greenhouse,sofi
+Mercury,fintech,greenhouse,mercury
+Toast,fintech,greenhouse,toast
+Betterment,fintech,greenhouse,betterment
+Alloy,fintech,greenhouse,alloy
+Wealthfront,fintech,lever,wealthfront
+Plaid,fintech,ashby,plaid
+Jane Street,fintech,greenhouse,janestreet
+Belvedere Trading,fintech,lever,belvederetrading
+Kalshi,fintech,ashby,kalshi
+SpaceX,aerospace,greenhouse,spacex
+Rocket Lab,aerospace,greenhouse,rocketlab
+Anduril,defense,greenhouse,andurilindustries
+Palantir,data analytics,lever,palantir
+Zoox,autonomous vehicles,lever,zoox
+Waymo,autonomous vehicles,greenhouse,waymo
+Neuralink,medical devices,greenhouse,neuralink
+Benchling,biotech,ashby,benchling
+Veeva,life sciences,lever,veeva
+Oscar Health,health insurance,greenhouse,oscar
+Verkada,physical security,greenhouse,verkada
+Cloudflare,internet infrastructure,greenhouse,cloudflare
+MongoDB,databases,greenhouse,mongodb
+Notion,productivity,ashby,notion
+Asana,productivity,greenhouse,asana
+Figma,design tools,greenhouse,figma
+Duolingo,education,greenhouse,duolingo
+Pinterest,social media,greenhouse,pinterest
+Roblox,gaming,greenhouse,roblox
+Epic Games,gaming,greenhouse,epicgames

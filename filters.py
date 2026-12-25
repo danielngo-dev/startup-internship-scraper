@@ -22,6 +22,11 @@ OTHER_JOBS = words(
     r"managers?|product management|product design(er)?|recruit(ing|er|ment)|talent|marketing"
     r"|(software )?sales|data cent(er|re)s?|technicians?|legal|counsel|policy"
 )
+# "Software Engineer Intern, Marketing" is a software job. "Software Engineering Recruiter Intern" is not.
+CLEAR_ROLE = words(
+    r"(?:(?:software|machine learning|ml|ai|data) engineer(?:ing)?|software developer|data (?:scien\w+|analy\w+))"
+    r"(?=\s+(?:interns?|internships?|co-?ops?)\b|\s*[,(\[|:–-]|\s*$)"
+)
 ROLE_TYPES = [  # checked in this order; the first match wins
     ("quant", words(r"quant\w*|traders?|trading intern\w*|algorithmic trading")),
     ("ai", words(
@@ -31,6 +36,7 @@ ROLE_TYPES = [  # checked in this order; the first match wins
     ("data", words(r"data (scien\w+|engineer\w*|analy\w+)|analytics|business intelligence")),
     ("software", words(
         r"software|swe|sde|developers?|programmer|(full|front|back)[- ]?(stack|end)|web|mobile|ios|android"
+        r"|computer science|member of technical staff|test automation|(security|infrastructure|robotics) intern\w*"
         r"|devops|site reliability|sre|middleware|(forward deployed|product|platform|compiler|runtime|infrastructure|security|cloud"
         r"|embedded|firmware) engineer\w*"
         r"|systems engineer"  # but not "systems engineering", which is usually hardware
@@ -39,7 +45,8 @@ ROLE_TYPES = [  # checked in this order; the first match wins
 
 
 def find_role_type(title):
-    if OTHER_JOBS.search(title):
+    other, clear = OTHER_JOBS.search(title), CLEAR_ROLE.search(title)
+    if other and not (clear and clear.start() < other.start()):
         return None
     for role_type, pattern in ROLE_TYPES:
         if pattern.search(title):
@@ -64,14 +71,29 @@ def sentences(text):
     text = re.sub(r"\b([BM])\.\s?([SA])\b\.?", r"\1\2", text)          # B.S. -> BS
     text = re.sub(rf"\b({MONTH})\.", r"\1", text, flags=re.I)           # Dec. -> Dec
     text = re.sub(r"\b(20[2-3]\d)\s?[-–/]\s?(2\d)\b", r"\1-20\2", text)  # 2027-28 -> 2027-2028
+    text = re.sub(r"\b(20[2-3]\d)/(?=20[2-3]\d\b)", r"\1-", text)      # 2027/2028 -> 2027-2028
     return [part for part in re.split(r"\n|(?<=[.!?;])\s+", text) if part.strip()]
 
 
 # ---------- Year and season ----------
 
+# "Class of 2028", "Grad Year: Spring 2028" or "2028 Grads" in a title
+TITLE_GRADUATION = words(
+    rf"(?:class of|graduating(?: in)?|graduation(?: year| date)?|grad (?:year|date))\W*(?:(?:{MONTH}|{SEASON})\s+)?20[2-3]\d"
+    r"|20[2-3]\d (?:grads|graduates)"
+)
+# "Applications open in Fall 2026" or "returning to school in Fall 2027"
+OTHER_EVENT = re.compile(
+    rf"\b(?:(?:appl|interview|review|recruit|open|clos)(?:(?!start|begin).)*?\b(?:in|by|until|through|during)"
+    rf"|(?:return|enrol)(?:(?!start|begin).)*?\b(?:in|for|by|through|during))"
+    rf"\s+(?:the\s+|early\s+|late\s+)?{SEASON}\s+(?:of\s+)?20[2-3]\d\b", re.I
+)
+
+
 def find_year(title, lines):
     """Return ("2027" or "year not stated", reason to drop or None)."""
     wanted = str(YEAR)
+    title = TITLE_GRADUATION.sub("", title)
     title_years = re.findall(r"\b20[2-3]\d\b", title)
     title_seasons = {season.lower() for season in words(SEASON).findall(title)}
     if title_years and wanted not in title_years:
@@ -98,7 +120,8 @@ def find_year(title, lines):
         # "This internship is in summer 2026" counts. "Our 2026 interns loved it" does not.
         about_this_job = words(r"internship|intern|co-?op").search(line)
         about_the_past = words(r"interns|last|previous|past|alumni").search(line)
-        if dates and about_this_job and not about_the_past:
+        job_dates = re.search(rf"\b{SEASON}\s+(?:of\s+)?20[2-3]\d\b", OTHER_EVENT.sub("", line), re.I)
+        if job_dates and about_this_job and not about_the_past:
             other_dates = other_dates or ("summer", wanted) not in dates
         starts = re.search(rf"\b(?:start|begin)\w* (?:in |on )?{MONTH} (?:\d{{1,2}},? )?20[2-3]\d\b", line, re.I)
         about_applying = re.search(r"\b(?:appl|review|recruit|interview)", line, re.I)
@@ -112,9 +135,10 @@ def find_year(title, lines):
 
 # ---------- Degree ----------
 
-BACHELORS = re.compile(r"\b(?:[Bb]achelor|[Uu]ndergrad|BS|BA|BSc|BEng|BSE|[Ss]ophomore|[Jj]unior)")
+BACHELORS = re.compile(r"\b(?:[Bb]achelor|[Uu]ndergrad|BS|BA|BSc|BEng|BSE|[Ss]ophomore|[Jj]unior"
+                       r"|[Cc]ollege (?:students?|or grad)|(?:4|[Ff]our)[- ][Yy]ear (?:degree|program))")
 HIGHER = re.compile(
-    r"\b(?:PhDs?|PHD|[Dd]octora\w+|[Mm]aster'?s|MS|MSc|MEng|MBA"
+    r"\b(?:PhDs?|PHD|[Dd]octora\w+|[Mm]aster'?s|MS(?! (?:Office|Excel|Word|PowerPoint|SQL|Access|Teams|Project|Azure|Windows)\b)|MSc|MEng|MBA"
     r"|(?:[Gg]raduate|[Aa]dvanced) (?:degree|student|school))\b"
 )
 STUDYING = words(r"pursuing|enrolled|candidates?|working towards?|graduat(e|ing)|current(ly)? (a |an )?(student|bachelor'?s|undergraduate)")
@@ -124,6 +148,12 @@ REQUIRED = words(
 )
 OPTIONAL = words(
     r"prefer\w*|plus|bonus|nice to have|ideal(ly)?|welcome|encouraged|mentor\w*|not (be )?requir\w*"
+    r"|no (?:[\w'/-]+ ){1,4}requir\w*"
+)
+# In "you will work with PhD candidates", the PhD belongs to a colleague.
+COLLEAGUES = words(
+    r"(?:work|collaborat|partner|learn|pair)\w* (?:closely |directly )?(?:with|alongside|from) (?:\w+ ){0,2}"
+    r"(?:PhDs?|doctoral|master'?s)(?: (?:candidates?|students?|researchers?))?"
 )
 
 
@@ -136,6 +166,7 @@ def wrong_degree(title, lines):
     if BACHELORS.search(title) or any(BACHELORS.search(line) and STUDYING.search(line) for line in lines):
         return None
     for line in lines:
+        line = COLLEAGUES.sub("", line)
         if HIGHER.search(line) and REQUIRED.search(line) and not OPTIONAL.search(line):
             return "the description requires a master's or PhD"
     return None
@@ -163,8 +194,8 @@ def month_range(name, year):
 def graduation_window(line):
     """Return the first and last graduation month a sentence allows, or None if it gives no date."""
     cue = GRADUATING.search(line)
-    if not cue:
-        return None
+    if not cue or re.search(r"\bhigh school\b|\bif you\b.*\bfull[- ]time (?:role|position|job)", line, re.I):
+        return None  # no date, or one about finishing high school or applying for a different job
     # Only read what follows "graduating", and stop before any internship or job dates.
     text = re.split(r"\b(?:intern|available|availability|full[- ]time|start)", line[cue.start():], flags=re.I)[0]
 
@@ -187,7 +218,8 @@ def graduation_window(line):
     return start, end
 
 
-def wrong_graduation(lines):
+def wrong_graduation(title, lines):
+    lines = [f"graduating {phrase}" for phrase in TITLE_GRADUATION.findall(title)] + lines
     windows = [window for window in map(graduation_window, lines) if window]
     first, last = GRADUATION
     if windows and not any(start <= last and end >= first for start, end in windows):
@@ -198,7 +230,7 @@ def wrong_graduation(lines):
 # ---------- Location ----------
 
 US_NAMES = re.compile(
-    r"\b(?:US|USA|U\.S\.(?:A\.)?|(?i:united states|alabama|alaska|arizona|arkansas|california|colorado"
+    r"\b(?:US|USA|SF|U\.S\.(?:A\.)?|(?i:united states|alabama|alaska|arizona|arkansas|california|colorado"
     r"|connecticut|delaware|florida|georgia|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana"
     r"|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada"
     r"|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|oklahoma|oregon"
@@ -273,7 +305,7 @@ def check(job):
         return None, "not a software, AI, data or quant role"
     lines = sentences(job["description"])
     year_stated, reason = find_year(title, lines)
-    reason = reason or wrong_location(title, job["locations"]) or wrong_degree(title, lines) or wrong_graduation(lines)
+    reason = reason or wrong_location(title, job["locations"]) or wrong_degree(title, lines) or wrong_graduation(title, lines)
     if reason:
         return None, reason
     return {"role_type": role_type, "year_stated": year_stated}, ""

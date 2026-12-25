@@ -55,5 +55,6 @@ It adds the company only if the board loads, has jobs and is not already listed.
 - The filter follows rules, so odd wording can fool it. Read the posting before you apply.
 - Many postings give no year, so some may turn out not to be for summer 2027.
 - `first_seen` can be later than the day the company posted the job.
-- If a board fails to load, it is skipped until the next run.
+- If a board fails to load, it is skipped until the next run. If a company moves its board, its saved jobs stay marked open, so look for `SKIPPED` in the output now and then.
+- A saved job stays in the file even if its posting later changes and no longer fits.
 - Hourly runs on GitHub can start late or be missed. GitHub also pauses them after 60 days without activity in the repo.

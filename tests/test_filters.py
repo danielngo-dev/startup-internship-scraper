@@ -256,3 +256,88 @@ def test_systems_engineering_is_a_hardware_field_but_systems_engineer_can_be_sof
 def test_any_internship_sentence_that_mentions_2027_states_the_year():
     match, _ = check(description="This internship has a flexible start date in 2027.")
     assert match["year_stated"] == "2027"
+
+
+# --- Mistakes found by the final review ---
+
+@pytest.mark.parametrize("title", [
+    "Undergrad Software Engineering Intern (Grad Year: Spring 2028)",
+    "Software Engineer Intern (Class of 2028)", "Software Engineer Intern - 2028 Grads",
+])
+def test_a_graduation_year_in_the_title_is_not_the_internship_year(title):
+    assert check(title=title)[0]["year_stated"] == "year not stated"
+
+
+@pytest.mark.parametrize("title", [
+    "Software Engineer Intern (Class of 2026)", "Software Engineer Intern (Class of 2028), Summer 2026",
+    "2026 Graduate Software Engineer Intern",
+])
+def test_a_wrong_year_in_the_title_is_still_dropped(title):
+    assert not kept(title=title)
+
+
+@pytest.mark.parametrize("line", [
+    "Must have proficiency in MS Excel.", "MS SQL Server experience required.",
+    "No PhD required.", "No Master's or PhD degree required.",
+    "You will work with PhD candidates and engineers.",
+    "Currently enrolled in a college or graduate school program.",
+    "Pursuing a 4-year degree or Master's in CS.",
+])
+def test_these_lines_do_not_require_a_higher_degree(line):
+    assert kept(description=line)
+
+
+@pytest.mark.parametrize("line", [
+    "Must have an MS in Computer Science.", "Pursuing a Master's degree at an accredited college or university.",
+    "Experience working with ML while pursuing a PhD is required.",
+    "You will work with PhD researchers and must be pursuing a PhD.",
+])
+def test_these_lines_still_require_a_higher_degree(line):
+    assert not kept(description=line)
+
+
+@pytest.mark.parametrize("line", [
+    "Applications for this internship open in Fall 2026.",
+    "We will be interviewing for this internship in Fall 2026.",
+    "Students must be returning to school in Fall 2027 after the internship.",
+    "You must be enrolled for the Fall 2027 semester after your internship.",
+])
+def test_application_and_school_dates_are_not_internship_dates(line):
+    assert kept(description=line)
+
+
+@pytest.mark.parametrize("line", [
+    "Apply now for our Fall 2026 internship.", "We are recruiting for an internship starting in Fall 2026.",
+])
+def test_an_internship_in_another_season_is_still_dropped(line):
+    assert not kept(description=line)
+
+
+@pytest.mark.parametrize("title, role_type", [
+    ("Test Automation Intern [Summer 2027]", "software"), ("Member of Technical Staff, Intern", "software"),
+    ("Software Engineer Intern, Marketing Platform", "software"), ("Data Science Intern, Marketing", "data"),
+    ("Machine Learning Engineer Intern, Sales AI", "ai"), ("Security Intern", "software"),
+    ("Infrastructure Intern", "software"), ("Robotics Intern", "software"), ("Computer Science Intern", "software"),
+])
+def test_clear_technical_titles_are_kept(title, role_type):
+    assert check(title=title)[0]["role_type"] == role_type
+
+
+@pytest.mark.parametrize("title", [
+    "Marketing Intern, Data Science", "Software Engineering Recruiter Intern", "Security Policy Intern",
+])
+def test_other_jobs_that_mention_a_technical_field_are_still_dropped(title):
+    assert not kept(title=title)
+
+
+@pytest.mark.parametrize("line", [
+    "Graduating in 2027/2028.", "Must have graduated high school by June 2027 and be enrolled at a university.",
+    "If you are graduating before December 2027, please apply to our full-time roles.",
+])
+def test_these_graduation_lines_do_not_rule_out_may_2028(line):
+    assert kept(description=line)
+
+
+@pytest.mark.parametrize("location", ["SF, London", "SF / Toronto"])
+def test_sf_is_san_francisco(location):
+    assert kept(locations=[location])

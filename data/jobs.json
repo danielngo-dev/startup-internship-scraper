@@ -1,5 +1,31 @@
 [
   {
+    "id": "greenhouse:figureai:4736958006",
+    "company": "Figure AI",
+    "industry": "ai",
+    "title": "Test Automation Intern [Summer 2027]",
+    "role_type": "software",
+    "location": "San Jose, CA",
+    "url": "https://job-boards.greenhouse.io/figureai/jobs/4736958006",
+    "first_seen": "2026-12-25T07:29:22Z",
+    "year_stated": "2027",
+    "open": true,
+    "source": "greenhouse"
+  },
+  {
+    "id": "greenhouse:labelbox:5177341007",
+    "company": "Labelbox",
+    "industry": "ai",
+    "title": "Cyber Security Intern (contract)",
+    "role_type": "software",
+    "location": "Remote, United States",
+    "url": "https://job-boards.greenhouse.io/labelbox/jobs/5177341007",
+    "first_seen": "2026-12-25T07:29:22Z",
+    "year_stated": "year not stated",
+    "open": true,
+    "source": "greenhouse"
+  },
+  {
     "id": "ashby:benchling:96370d1b-d35e-446b-8e26-dce088860099",
     "company": "Benchling",
     "industry": "biotech",

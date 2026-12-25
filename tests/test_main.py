@@ -64,3 +64,8 @@ def test_it_waits_between_requests(tmp_path, monkeypatch):
     monkeypatch.setattr(main.time, "sleep", waits.append)
     main.run([ACME, BROKEN, ACME], tmp_path / "jobs.json", NOW, fetch=fetch_unless_broken)
     assert waits == [1, 1]
+
+
+def test_it_shows_progress_for_each_board(tmp_path, capsys):
+    main.run([ACME, BROKEN], tmp_path / "jobs.json", NOW, fetch=fetch_unless_broken, wait=0)
+    assert "[1/2] Acme: 1 jobs, 1 match" in capsys.readouterr().out

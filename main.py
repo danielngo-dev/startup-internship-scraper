@@ -24,16 +24,18 @@ def run(companies, path, now, fetch=boards.fetch_jobs, wait=1):
     """Check each board once. Returns False if not a single board loaded."""
     existing = store.load(path)
     matches, loaded = [], {}
-    for number, company in enumerate(companies):
-        if number:
+    for number, company in enumerate(companies, start=1):
+        if number > 1:
             time.sleep(wait)
+        progress = f"[{number}/{len(companies)}]"
         board = f"{company['board_type']}:{company['board_name']}"
         try:
             jobs = fetch(company["board_type"], company["board_name"])
         except Exception as error:  # whatever went wrong, one bad board must not stop the rest
-            print(f"SKIPPED  {company['company']}: {type(error).__name__}: {error}")
+            print(f"{progress} SKIPPED  {company['company']}: {type(error).__name__}: {error}")
             continue
         loaded[board] = {job["id"] for job in jobs}
+        already_matched = len(matches)
         for job in jobs:
             details, _ = filters.check(job)
             if not details:
@@ -51,6 +53,8 @@ def run(companies, path, now, fetch=boards.fetch_jobs, wait=1):
                 "open": True,
                 "source": job["source"],
             })
+
+        print(f"{progress} {company['company']}: {len(jobs)} jobs, {len(matches) - already_matched} match", flush=True)
 
     all_jobs, new = store.merge(existing, matches, loaded, now)
     changed = store.save(path, all_jobs)

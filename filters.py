@@ -1,0 +1,265 @@
+"""Decide whether a job is an internship to keep.
+
+One rule runs through this file: when a posting is unclear, keep it.
+Every check returns a reason to drop the job, or None.
+"""
+
+import re
+
+YEAR = 2027                                  # the summer we want
+GRADUATION = (2028 * 12 + 5, 2028 * 12 + 6)  # May to June 2028, as month numbers
+
+
+def words(pattern, flags=re.I):
+    """Match any of these words or phrases, but only as whole words."""
+    return re.compile(rf"\b(?:{pattern})\b", flags)
+
+
+# ---------- Internship and role type ----------
+
+INTERNSHIP = words(r"interns?|internships?|co-?ops?")
+OTHER_JOBS = words(
+    r"managers?|product management|product design(er)?|recruit(ing|er|ment)|talent|marketing"
+    r"|(software )?sales|data cent(er|re)s?|technicians?|legal|counsel|policy"
+)
+ROLE_TYPES = [  # checked in this order; the first match wins
+    ("quant", words(r"quant\w*|traders?|trading intern\w*|algorithmic trading")),
+    ("ai", words(
+        r"ai|ml|llms?|nlp|artificial intelligence|machine learning|deep learning|computer vision"
+        r"|reinforcement learning|applied scientist|research (scientist|engineer)"
+    )),
+    ("data", words(r"data (scien\w+|engineer\w*|analy\w+)|analytics|business intelligence")),
+    ("software", words(
+        r"software|swe|sde|developers?|programmer|(full|front|back)[- ]?(stack|end)|web|mobile|ios|android"
+        r"|devops|site reliability|sre|(forward deployed|product|platform|infrastructure|security|cloud"
+        r"|systems|embedded|firmware) engineer\w*"
+    )),
+]
+
+
+def find_role_type(title):
+    if OTHER_JOBS.search(title):
+        return None
+    for role_type, pattern in ROLE_TYPES:
+        if pattern.search(title):
+            return role_type
+    return None
+
+
+# ---------- Sentences ----------
+
+MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+MONTH = (r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?"
+         r"|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)")
+SEASON = r"(?:spring|summer|fall|autumn|winter)"
+GRADUATING = words(r"graduat\w+|class of|degree (is )?expected|(degree )?completion date|complet\w+ (your|their|a) degree")
+
+
+def sentences(text):
+    """Split text into sentences, first removing dots that do not end one."""
+    text = text.replace("’", "'")
+    text = re.sub(r"\bPh\.? ?D\b\.?", "PhD", text, flags=re.I)
+    text = re.sub(r"\b([BM])\.\s?([SA])\b\.?", r"\1\2", text)          # B.S. -> BS
+    text = re.sub(rf"\b({MONTH})\.", r"\1", text, flags=re.I)           # Dec. -> Dec
+    text = re.sub(r"\b(20[2-3]\d)\s?[-–/]\s?(2\d)\b", r"\1-20\2", text)  # 2027-28 -> 2027-2028
+    return [part for part in re.split(r"\n|(?<=[.!?;])\s+", text) if part.strip()]
+
+
+# ---------- Year and season ----------
+
+def find_year(title, lines):
+    """Return ("2027" or "year not stated", reason to drop or None)."""
+    wanted = str(YEAR)
+    title_years = re.findall(r"\b20[2-3]\d\b", title)
+    title_seasons = {season.lower() for season in words(SEASON).findall(title)}
+    if title_years and wanted not in title_years:
+        return None, "the title says another year"
+    if title_seasons and "summer" not in title_seasons:
+        return None, "the title says another season"
+
+    stated = wanted in title_years
+    summer = "summer" in title_seasons
+    other_dates = False
+    for line in lines:
+        if GRADUATING.search(line):  # a graduation date is not an internship date
+            continue
+        dates = [(season.lower(), year) for season, year in
+                 re.findall(rf"\b({SEASON})\s+(?:of\s+)?(20[2-3]\d)\b", line, re.I)]
+        if ("summer", wanted) in dates:
+            stated = summer = True
+        elif re.search(rf"\b{wanted} (summer|intern)", line, re.I):
+            stated = True
+        elif INTERNSHIP.search(line) and re.search(rf"\b{MONTH} {wanted}\b", line, re.I):
+            stated = True
+        # "This internship is in summer 2026" counts. "Our 2026 interns loved it" does not.
+        about_this_job = words(r"internship|intern|co-?op").search(line)
+        about_the_past = words(r"interns|last|previous|past|alumni").search(line)
+        if dates and about_this_job and not about_the_past:
+            other_dates = other_dates or ("summer", wanted) not in dates
+
+    if other_dates and not summer:
+        return None, "the description says another year or season"
+    return (wanted if stated else "year not stated"), None
+
+
+# ---------- Degree ----------
+
+BACHELORS = re.compile(r"\b(?:[Bb]achelor|[Uu]ndergrad|BS|BA|BSc|BEng|BSE|[Ss]ophomore|[Jj]unior)")
+HIGHER = re.compile(
+    r"\b(?:PhDs?|PHD|[Dd]octora\w+|[Mm]aster'?s|MS|MSc|MEng|MBA"
+    r"|(?:[Gg]raduate|[Aa]dvanced) (?:degree|student|school))\b"
+)
+STUDYING = words(r"pursuing|enrolled|working towards?|graduat(e|ing)|current(ly)? (a |an )?(student|bachelor'?s|undergraduate)")
+REQUIRED = words(
+    r"pursuing|enrolled|candidates?|must (have|be)|requires?|required|working towards?"
+    r"|current (phd|master'?s|ms|graduate)|graduat(e|ing)\b.*\bwith"
+)
+OPTIONAL = words(
+    r"prefer\w*|plus|bonus|nice to have|ideal(ly)?|welcome|encouraged|mentor\w*|not (be )?requir\w*"
+)
+
+
+def wrong_degree(title, lines):
+    if re.search(r"\bhigh school\b", title, re.I):
+        return "it is for high school students"
+    title = " ".join(sentences(title))
+    if HIGHER.search(title) and not BACHELORS.search(title):
+        return "the title asks for a master's or PhD"
+    if BACHELORS.search(title) or any(BACHELORS.search(line) and STUDYING.search(line) for line in lines):
+        return None
+    for line in lines:
+        if HIGHER.search(line) and REQUIRED.search(line) and not OPTIONAL.search(line):
+            return "the description requires a master's or PhD"
+    return None
+
+
+# ---------- Graduation date ----------
+
+FOREVER = 9999 * 12
+
+
+def month_range(name, year):
+    """Turn "spring", "dec" or "" plus a year into a first and last month number."""
+    start = year * 12
+    name = name.lower()
+    if name[:3] in MONTHS:
+        month = MONTHS.index(name[:3]) + 1
+        return start + month, start + month
+    first, last = {
+        "spring": (1, 6), "summer": (5, 9), "fall": (8, 12), "autumn": (8, 12),
+        "winter": (0, 15),  # people use "winter 2028" for either end of the year
+    }.get(name, (1, 12))
+    return start + first, start + last
+
+
+def graduation_window(line):
+    """Return the first and last graduation month a sentence allows, or None if it gives no date."""
+    cue = GRADUATING.search(line)
+    if not cue:
+        return None
+    # Only read what follows "graduating", and stop before any internship or job dates.
+    text = re.split(r"\b(?:intern|available|availability|full[- ]time|start)", line[cue.start():], flags=re.I)[0]
+
+    ranges = [month_range(MONTHS[int(month) - 1], int(year))
+              for month, year in re.findall(r"\b(0?[1-9]|1[0-2])/(20[2-3]\d)\b", text)]
+    name = rf"{MONTH}|{SEASON}"
+    dates = rf"(?:\b({name})\s*(?:/|,|-|–|or|and|to|through)\s*)?(?:\b({name})\s+(?:\d{{1,2}},?\s+|of\s+)?)?(?<!/)\b(20[2-3]\d)\b"
+    for first, second, year in re.findall(dates, text, re.I):
+        names = [part for part in (first, second) if part] or [""]
+        ranges += [month_range(part, int(year)) for part in names]
+    if not ranges:
+        return None
+
+    start, end = min(first for first, _ in ranges), max(last for _, last in ranges)
+    not_before = re.search(r"\bnot\b.*\bbefore\b|\bno (?:earlier|sooner)\b", line, re.I)
+    if not_before or words(r"or later|after|beyond|onwards?|at the earliest").search(text) or "+" in text:
+        end = FOREVER
+    elif words(r"before|by|no later than|or earlier|or sooner|prior to|until").search(text):
+        start = 0
+    return start, end
+
+
+def wrong_graduation(lines):
+    windows = [window for window in map(graduation_window, lines) if window]
+    first, last = GRADUATION
+    if windows and not any(start <= last and end >= first for start, end in windows):
+        return "the graduation dates leave out May 2028"
+    return None
+
+
+# ---------- Location ----------
+
+US_NAMES = re.compile(
+    r"\b(?:US|USA|U\.S\.(?:A\.)?|(?i:united states|alabama|alaska|arizona|arkansas|california|colorado"
+    r"|connecticut|delaware|florida|georgia|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana"
+    r"|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada"
+    r"|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|oklahoma|oregon"
+    r"|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia"
+    r"|washington|west virginia|wisconsin|wyoming"
+    r"|san francisco|bay area|palo alto|mountain view|menlo park|sunnyvale|los angeles|san diego|seattle"
+    r"|boston|chicago|austin|dallas|houston|denver|boulder|atlanta|miami|philadelphia|pittsburgh|nyc"
+    r"|brooklyn|salt lake city|phoenix|detroit|nashville|raleigh|portland))(?!\w)"
+)
+US_STATE_CODE = re.compile(
+    r"(?:,\s*|\s|^)(AL|AK|AZ|AR|CA|CO|CT|DE|DC|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV"
+    r"|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY)\b"
+)
+# Codes that are both a US state and a country. "Toronto, CA" is in Canada; "Dublin, CA" is in California.
+NOT_THAT_STATE = {
+    "CA": words(r"toronto|vancouver|montr[eé]al|ottawa|waterloo|calgary|ontario|quebec"),
+    "IN": words(r"bangalore|bengaluru|hyderabad|mumbai|pune|new delhi|delhi|chennai|gurgaon|gurugram|noida"),
+    "DE": words(r"berlin|munich|m[uü]nchen|hamburg|frankfurt|cologne"),
+    "CO": words(r"bogot[aá]|medell[ií]n"),
+    "IL": words(r"tel aviv|haifa|jerusalem"),
+}
+ABROAD = words(
+    r"canada|toronto|vancouver|montr[eé]al|ottawa|waterloo|calgary|ontario|quebec|british columbia"
+    r"|mexico|brazil|brasil|s[aã]o paulo|argentina|buenos aires|colombia|bogot[aá]|chile|peru|costa rica|uruguay"
+    r"|uk|united kingdom|england|scotland|wales|london|manchester|edinburgh|ireland|dublin|france|paris"
+    r"|germany|berlin|munich|hamburg|frankfurt|spain|madrid|barcelona|portugal|lisbon|italy|milan|rome"
+    r"|netherlands|amsterdam|belgium|brussels|luxembourg|switzerland|zurich|zürich|geneva|austria|vienna"
+    r"|sweden|stockholm|norway|oslo|denmark|copenhagen|finland|helsinki|estonia|tallinn|latvia|lithuania|vilnius"
+    r"|poland|warsaw|krak[oó]w|czech\w*|prague|hungary|budapest|romania|bucharest|bulgaria|sofia|greece|athens"
+    r"|serbia|belgrade|croatia|slovenia|slovakia|ukraine|kyiv|turkey|istanbul|israel|tel aviv|haifa"
+    r"|uae|united arab emirates|dubai|abu dhabi|qatar|doha|saudi arabia|riyadh|egypt|cairo|nigeria|lagos"
+    r"|kenya|nairobi|south africa|cape town|india|bangalore|bengaluru|hyderabad|mumbai|pune|delhi|chennai"
+    r"|gurgaon|gurugram|noida|pakistan|bangladesh|sri lanka|china|beijing|shanghai|shenzhen|hong kong"
+    r"|taiwan|taipei|japan|tokyo|korea|seoul|singapore|malaysia|kuala lumpur|indonesia|jakarta|thailand"
+    r"|bangkok|vietnam|hanoi|ho chi minh|philippines|manila|australia|sydney|melbourne|new zealand|auckland"
+    r"|emea|apac|latam|europe|european union"
+)
+
+
+def is_abroad(place):
+    """True only if this one place is clearly outside the US."""
+    if US_NAMES.search(place):
+        return False
+    code = US_STATE_CODE.search(place)
+    if code and not (code[1] in NOT_THAT_STATE and NOT_THAT_STATE[code[1]].search(place)):
+        return False
+    return bool(ABROAD.search(place))
+
+
+def wrong_location(locations):
+    places = [place for text in locations for place in re.split(r"[;|•]|\bor\b", text) if place.strip()]
+    if places and all(is_abroad(place) for place in places):
+        return "no location is in the US"
+    return None
+
+
+# ---------- All checks together ----------
+
+def check(job):
+    """Return (details, "") if the job matches, or (None, reason) if it does not."""
+    title = job["title"]
+    if not INTERNSHIP.search(title) and not INTERNSHIP.search(job["employment_type"]):
+        return None, "not an internship"
+    role_type = find_role_type(title)
+    if not role_type:
+        return None, "not a software, AI, data or quant role"
+    lines = sentences(job["description"])
+    year_stated, reason = find_year(title, lines)
+    reason = reason or wrong_location(job["locations"]) or wrong_degree(title, lines) or wrong_graduation(lines)
+    if reason:
+        return None, reason
+    return {"role_type": role_type, "year_stated": year_stated}, ""

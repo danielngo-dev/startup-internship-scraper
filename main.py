@@ -1,12 +1,12 @@
 """Check every company's job board once and save new matching internships."""
 
 import csv
-import re
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 
 import boards
+import filters
 import store
 
 FOLDER = Path(__file__).parent
@@ -29,18 +29,19 @@ def run(companies, path, now, fetch=boards.fetch_jobs, wait=1):
         jobs = fetch(company["board_type"], company["board_name"])
         loaded[board] = {job["id"] for job in jobs}
         for job in jobs:
-            if not re.search(r"\bintern\b", job["title"], re.I):  # Task 2 replaces this
+            details, _ = filters.check(job)
+            if not details:
                 continue
             matches.append({
                 "id": job["id"],
                 "company": company["company"],
                 "industry": company["industry"],
                 "title": job["title"],
-                "role_type": "",
+                "role_type": details["role_type"],
                 "location": "; ".join(job["locations"]),
                 "url": job["url"],
                 "first_seen": now,
-                "year_stated": "",
+                "year_stated": details["year_stated"],
                 "open": True,
                 "source": job["source"],
             })

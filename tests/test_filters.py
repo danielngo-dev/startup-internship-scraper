@@ -399,3 +399,20 @@ def test_the_internship_year_next_to_a_graduation_year_still_counts(title):
 ])
 def test_title_dates_that_do_not_fit_are_still_dropped(title):
     assert not kept(title=title)
+
+
+@pytest.mark.parametrize("location", [
+    "Toronto, Canada / Irvine, CA", "Waterloo, ON / San Jose, CA", "Montreal, QC, Costa Mesa, CA",
+    "Toronto, CA / Dublin, CA", "Berlin, Germany / Wilmington, DE", "Tel Aviv, Israel / Evanston, IL",
+    "Mumbai, India / Bloomington, IN", "Bangalore, IN, San Jose, CA",
+])
+def test_a_city_abroad_does_not_hide_a_us_city_in_the_same_text(location):
+    assert kept(locations=[location])
+
+
+@pytest.mark.parametrize("location", [
+    "Toronto, ON, CA", "Bangalore, Karnataka, IN", "CA - Toronto", "Toronto, CA / Ottawa, CA",
+    "Toronto, CA OR Ottawa, CA", "London, UK / Hybrid",
+])
+def test_locations_with_only_cities_abroad_are_still_dropped(location):
+    assert not kept(locations=[location])

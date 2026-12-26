@@ -281,8 +281,16 @@ def is_us(place):
     """True if this one place is clearly in the US."""
     if US_NAMES.search(place):
         return True
-    code = US_STATE_CODE.search(place)
-    return bool(code) and not (code[1] in NOT_THAT_STATE and NOT_THAT_STATE[code[1]].search(place))
+    for part in place.split("/"):  # "Toronto, Canada / Irvine, CA" names two places
+        for number, code in enumerate(US_STATE_CODE.finditer(part)):
+            if number and not code[0].startswith(","):
+                continue  # the "OR" in "Toronto, CA OR Ottawa, CA" is a word, not Oregon
+            # A code belongs to the city and region just before it, or to what follows in "CA - Toronto".
+            before = ",".join(part[:code.start()].split(",")[-2:])
+            nearby = before if before.strip() else part
+            if code[1] not in NOT_THAT_STATE or not NOT_THAT_STATE[code[1]].search(nearby):
+                return True
+    return False
 
 
 def is_abroad(place):

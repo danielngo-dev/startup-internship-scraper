@@ -61,6 +61,7 @@ MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", 
 MONTH = (r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?"
          r"|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)")
 SEASON = r"(?:spring|summer|fall|autumn|winter)"
+JOINED = r"\s*(?:(?:[/,–-]|or\b|and\b|to\b|through\b)\s*){1,2}"  # what links a list: "May, June, or July"
 GRADUATING = words(r"graduat\w+|class of|degree (is )?expected|(degree )?completion date|complet\w+ (your|their|a) degree")
 
 
@@ -201,11 +202,10 @@ def graduation_window(line):
 
     ranges = [month_range(MONTHS[int(month) - 1], int(year))
               for month, year in re.findall(r"\b(0?[1-9]|1[0-2])/(20[2-3]\d)\b", text)]
-    name = rf"{MONTH}|{SEASON}"
-    dates = rf"(?:\b({name})\s*(?:/|,|-|–|or|and|to|through)\s*)?(?:\b({name})\s+(?:\d{{1,2}},?\s+|of\s+)?)?(?<!/)\b(20[2-3]\d)\b"
-    for first, second, year in re.findall(dates, text, re.I):
-        names = [part for part in (first, second) if part] or [""]
-        ranges += [month_range(part, int(year)) for part in names]
+    name = rf"\b(?:{MONTH}|{SEASON})"
+    dates = rf"((?:{name}{JOINED})*(?:{name}\s+(?:\d{{1,2}},?\s+|of\s+)?)?)(?<!/)\b(20[2-3]\d)\b"
+    for names, year in re.findall(dates, text, re.I):  # "May, June, or July 2028" gives all three names
+        ranges += [month_range(part, int(year)) for part in re.findall(rf"{name}\b", names, re.I) or [""]]
     if not ranges:
         return None
 

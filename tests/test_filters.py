@@ -341,3 +341,17 @@ def test_these_graduation_lines_do_not_rule_out_may_2028(line):
 @pytest.mark.parametrize("location", ["SF, London", "SF / Toronto"])
 def test_sf_is_san_francisco(location):
     assert kept(locations=[location])
+
+
+# --- Mistakes found by the Gemini review ---
+
+@pytest.mark.parametrize("line", [
+    "Graduating in May, June, or July 2028.", "Graduating in May, or August 2028.",
+    "Expected graduation: Spring, Summer, or Fall 2028.", "Graduating in May / July / August 2028.",
+])
+def test_every_month_or_season_in_a_graduation_list_counts(line):
+    assert kept(description=line)
+
+
+def test_a_graduation_list_without_may_2028_is_still_dropped():
+    assert not kept(description="Graduating in July, August, or September 2028.")

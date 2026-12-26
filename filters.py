@@ -155,12 +155,18 @@ REQUIRED = words(
 )
 OPTIONAL = words(
     r"prefer\w*|plus|bonus|nice to have|ideal(ly)?|welcome|encouraged|mentor\w*|not (be )?requir\w*"
-    r"|no (?:[\w'/-]+ ){1,4}requir\w*"
+    # "No PhD required" and "you do not need a PhD". The degree must be named: "no experience required" is not enough.
+    rf"|no (?:[\w'/-]+ ){{0,4}}{HIGHER.pattern}(?: [\w'/-]+){{0,4}} requir\w*"
+    rf"|do(?:es)?(?: not|n't) (?:need|have to) (?:(?!but\b)[\w'/-]+ ){{0,6}}{HIGHER.pattern}"
 )
 # In "you will work with PhD candidates", the PhD belongs to a colleague.
+# A longer gap, as in "learn from senior engineers and PhD researchers", must not describe the applicant.
+GAP = r"(?:(?!(?:pursuing|enrolled|while|must|have|be|is|are|as|to|for)\b)[\w-]+,? )"
+PEOPLE = r"(?:candidates?|students?|researchers?)"
 COLLEAGUES = words(
-    r"(?:work|collaborat|partner|learn|pair)\w* (?:closely |directly )?(?:with|alongside|from) (?:\w+ ){0,2}"
-    r"(?:PhDs?|doctoral|master'?s)(?: (?:candidates?|students?|researchers?))?"
+    rf"(?:(?:work|collaborat|partner|learn|pair)\w* (?:closely |directly )?(?:with|alongside|from)"
+    rf"|(?:communicat|present|explain)\w* {GAP}{{0,4}}(?:to|with)) "
+    rf"(?:(?:\w+ ){{0,2}}(?:PhDs?|doctoral|master'?s)(?: {PEOPLE})?|{GAP}{{3,5}}(?:PhDs?|doctoral|master'?s) {PEOPLE})"
 )
 
 

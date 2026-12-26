@@ -416,3 +416,23 @@ def test_a_city_abroad_does_not_hide_a_us_city_in_the_same_text(location):
 ])
 def test_locations_with_only_cities_abroad_are_still_dropped(location):
     assert not kept(locations=[location])
+
+
+@pytest.mark.parametrize("line", [
+    "Candidates do not need a PhD.", "You don't have to be pursuing a PhD.",
+    "You must be able to communicate technical concepts clearly to PhD researchers.",
+    "You must be willing to learn from senior engineers and PhD researchers.",
+    "No PhD or work experience required.",
+])
+def test_these_lines_mention_a_phd_without_requiring_one(line):
+    assert kept(description=line)
+
+
+@pytest.mark.parametrize("line", [
+    "Must be pursuing a PhD (no prior industry experience required).",
+    "You do not need work experience but must be pursuing a PhD.",
+    "Must have worked with Python and be a current PhD student.",
+    "Must present research to senior engineers while enrolled as a PhD student.",
+])
+def test_these_lines_require_a_phd_despite_other_wording(line):
+    assert not kept(description=line)

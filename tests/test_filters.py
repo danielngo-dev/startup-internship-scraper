@@ -355,3 +355,21 @@ def test_every_month_or_season_in_a_graduation_list_counts(line):
 
 def test_a_graduation_list_without_may_2028_is_still_dropped():
     assert not kept(description="Graduating in July, August, or September 2028.")
+
+
+@pytest.mark.parametrize("line", [
+    "This internship is offered in Summer/Fall 2027.", "This internship is available for Summer or Fall 2027.",
+    "This internship runs in Spring, Summer, or Fall 2027.", "This internship runs in Summer 2026/2027.",
+    "This internship is offered in Summer 2026 or 2027.", "This internship is offered in Summer 2026-27.",
+])
+def test_a_list_of_seasons_or_years_that_includes_summer_2027_is_marked_2027(line):
+    match, _ = check(description=line)
+    assert match is not None
+    assert match["year_stated"] == "2027"
+
+
+@pytest.mark.parametrize("line", [
+    "This internship is offered in Summer/Fall 2026.", "This internship is offered in Spring or Fall 2027.",
+])
+def test_a_list_without_summer_2027_is_still_dropped(line):
+    assert not kept(description=line)

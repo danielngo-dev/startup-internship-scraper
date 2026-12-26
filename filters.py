@@ -110,8 +110,10 @@ def find_year(title, lines):
     for line in lines:
         if GRADUATING.search(line):  # a graduation date is not an internship date
             continue
-        dates = [(season.lower(), year) for season, year in
-                 re.findall(rf"\b({SEASON})\s+(?:of\s+)?(20[2-3]\d)\b", line, re.I)]
+        # Pair every season with every year: "Summer/Fall 2027" and "Summer 2026 or 2027" both include summer 2027.
+        lists = re.findall(rf"\b((?:{SEASON}{JOINED})*{SEASON})\s+(?:of\s+)?(20[2-3]\d(?:{JOINED}20[2-3]\d)*)\b", line, re.I)
+        dates = [(season.lower(), year) for seasons, years in lists
+                 for season in re.findall(SEASON, seasons, re.I) for year in re.findall(r"20\d\d", years)]
         if ("summer", wanted) in dates:
             stated = summer = True
         elif re.search(rf"\b(?:may|june) (?:\d{{1,2}},? )?{wanted}\b", line, re.I):  # a summer start date

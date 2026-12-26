@@ -78,10 +78,14 @@ def sentences(text):
 
 # ---------- Year and season ----------
 
-# "Class of 2028", "Grad Year: Spring 2028" or "2028 Grads" in a title
+# "Class of 2027/2028", "Graduating Fall 2027 - Spring 2028", "2028 Grads" or "Spring 2028 Grad" in a title.
+# A second date counts only if it is after our summer. In "Class of 2028 - Summer 2027", the 2027 is the internship.
+NAMES = rf"(?:(?:{MONTH}|{SEASON}){JOINED})*(?:{MONTH}|{SEASON})\s+"
+LATER = rf"(?:{YEAR + 1}|{YEAR + 2}|{YEAR + 3})"
 TITLE_GRADUATION = words(
-    rf"(?:class of|graduating(?: in)?|graduation(?: year| date)?|grad (?:year|date))\W*(?:(?:{MONTH}|{SEASON})\s+)?20[2-3]\d"
-    r"|20[2-3]\d (?:grads|graduates)"
+    r"(?:class of|graduating(?: in)?|graduation(?: year| date)?|grad (?:year|date))\W*"
+    rf"(?:{NAMES}20[2-3]\d(?:{JOINED}(?:{NAMES})?{LATER})?|20[2-3]\d(?:{JOINED}{LATER})?)"
+    rf"|(?:{NAMES})?20[2-3]\d(?:(?:[/–-]| or ){LATER})? (?:grads|graduates)|{NAMES}{LATER} grad"
 )
 # "Applications open in Fall 2026" or "returning to school in Fall 2027"
 OTHER_EVENT = re.compile(
@@ -94,7 +98,7 @@ OTHER_EVENT = re.compile(
 def find_year(title, lines):
     """Return ("2027" or "year not stated", reason to drop or None)."""
     wanted = str(YEAR)
-    title = TITLE_GRADUATION.sub("", title)
+    title = TITLE_GRADUATION.sub("", " ".join(sentences(title)))
     title_years = re.findall(r"\b20[2-3]\d\b", title)
     title_seasons = {season.lower() for season in words(SEASON).findall(title)}
     if title_years and wanted not in title_years:
@@ -221,6 +225,7 @@ def graduation_window(line):
 
 
 def wrong_graduation(title, lines):
+    title = " ".join(sentences(title))  # writes "2027/28" as "2027-2028"
     lines = [f"graduating {phrase}" for phrase in TITLE_GRADUATION.findall(title)] + lines
     windows = [window for window in map(graduation_window, lines) if window]
     first, last = GRADUATION

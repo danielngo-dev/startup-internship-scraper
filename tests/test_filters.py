@@ -373,3 +373,29 @@ def test_a_list_of_seasons_or_years_that_includes_summer_2027_is_marked_2027(lin
 ])
 def test_a_list_without_summer_2027_is_still_dropped(line):
     assert not kept(description=line)
+
+
+@pytest.mark.parametrize("note", [
+    "Class of 2027/2028", "Class of 2027/28", "Class of 2027 or 2028", "Graduating Fall 2027 - Spring 2028",
+    "Graduating May/June 2028", "2028/2029 Grads", "Spring 2028 Grad", "Spring 2028 Grads",
+])
+def test_a_graduation_range_in_the_title_is_not_the_internship_year(note):
+    match, _ = check(title=f"Software Engineer Intern ({note})")
+    assert match is not None
+    assert match["year_stated"] == "year not stated"
+
+
+@pytest.mark.parametrize("title", [
+    "Software Engineer Intern, Class of 2028 - Summer 2027", "Software Engineer Intern, Class of 2028 - 2027 Summer",
+    "Software Engineer Intern 2027 - 2028 Grads", "Summer 2027 Grad Software Engineer Intern",
+])
+def test_the_internship_year_next_to_a_graduation_year_still_counts(title):
+    assert check(title=title)[0]["year_stated"] == "2027"
+
+
+@pytest.mark.parametrize("title", [
+    "Software Engineer Intern (Class of 2029/2030)", "Software Engineer Intern, Class of 2028, Summer 2026",
+    "Software Engineer Intern, Class of 2029 - Summer 2027", "Software Engineer Intern 2027 - 2029 Grads",
+])
+def test_title_dates_that_do_not_fit_are_still_dropped(title):
+    assert not kept(title=title)

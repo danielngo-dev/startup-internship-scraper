@@ -19,13 +19,19 @@ COUNTRIES = {
     "NO": "Norway", "DK": "Denmark", "FI": "Finland", "PL": "Poland", "RO": "Romania", "RS": "Serbia",
     "UA": "Ukraine", "IL": "Israel", "AE": "United Arab Emirates", "QA": "Qatar", "IN": "India",
     "CN": "China", "HK": "Hong Kong", "TW": "Taiwan", "JP": "Japan", "KR": "South Korea",
-    "SG": "Singapore", "AU": "Australia", "NZ": "New Zealand",
+    "SG": "Singapore", "AU": "Australia", "NZ": "New Zealand", "AR": "Argentina", "CO": "Colombia",
+    "CL": "Chile", "PE": "Peru", "CR": "Costa Rica", "UY": "Uruguay", "LU": "Luxembourg", "IS": "Iceland",
+    "EE": "Estonia", "LV": "Latvia", "LT": "Lithuania", "CZ": "Czechia", "HU": "Hungary", "BG": "Bulgaria",
+    "GR": "Greece", "HR": "Croatia", "SI": "Slovenia", "SK": "Slovakia", "TR": "Turkey", "SA": "Saudi Arabia",
+    "EG": "Egypt", "NG": "Nigeria", "KE": "Kenya", "ZA": "South Africa", "PK": "Pakistan", "BD": "Bangladesh",
+    "LK": "Sri Lanka", "MY": "Malaysia", "ID": "Indonesia", "TH": "Thailand", "VN": "Vietnam", "PH": "Philippines",
 }
 
 
 def html_to_text(source):
-    """Turn HTML into plain text, with each paragraph or bullet on its own line."""
-    text = re.sub(r"</?(p|div|li|ul|ol|br|h[1-6]|tr)\b[^>]*>", "\n", source, flags=re.I)
+    """Turn HTML into plain text, with each paragraph, bullet or table row on its own line."""
+    text = re.sub(r"</?(p|div|li|ul|ol|br|hr|h[1-6]|table|tr)\b[^>]*>", "\n", source, flags=re.I)
+    text = re.sub(r"</?(td|th)\b[^>]*>", " ", text, flags=re.I)  # keeps "Term" and "Summer 2027" on one line
     text = html.unescape(re.sub(r"<[^>]+>", "", text))
     lines = (" ".join(line.split()) for line in text.split("\n"))
     return "\n".join(line for line in lines if line)

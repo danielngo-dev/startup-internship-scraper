@@ -436,3 +436,76 @@ def test_these_lines_mention_a_phd_without_requiring_one(line):
 ])
 def test_these_lines_require_a_phd_despite_other_wording(line):
     assert not kept(description=line)
+
+
+# --- Mistakes found by the second Gemini review ---
+
+@pytest.mark.parametrize("line", [
+    "Graduating on 05/01/2028.", "Graduating by 5/1/2028.", "Graduating on 05/12/2028.",
+    "Graduating between 12/01/2027 and 05/15/2028.", "Graduating between 01/12/2028 and 12/12/2028.",
+])
+def test_a_full_graduation_date_is_read_as_month_day_year(line):
+    assert kept(description=line)
+
+
+@pytest.mark.parametrize("line", [
+    "Graduating on 12/05/2027.", "Graduating by 12/15/2027.", "Graduating between 12/15/2028 and 06/15/2029.",
+])
+def test_a_full_graduation_date_that_does_not_fit_is_dropped(line):
+    assert not kept(description=line)
+
+
+@pytest.mark.parametrize("note", [
+    "Graduating December 2027 or later", "Class of 2027 or later", "Class of 2027+", "Graduating Fall 2027 or beyond",
+    "Class of 2027 and beyond", "Class of 2027 onwards", "Class of 2029 or earlier", "Class of 2027 and later",
+    "Class of 2029 and earlier", "Class of 2029 or before", "Class of 2027, or later", "Class of 2027 +",
+    "Class of 2027 and onwards",
+])
+def test_an_open_ended_graduation_date_in_the_title_is_kept(note):
+    assert check(title=f"Software Engineer Intern ({note})")[0]["year_stated"] == "year not stated"
+    assert check(title=f"Software Engineer Intern ({note}) - Summer 2027")[0]["year_stated"] == "2027"
+
+
+@pytest.mark.parametrize("note", ["Class of 2029 or later", "Class of 2029+", "Class of 2027 or earlier", "Class of 2027"])
+def test_an_open_ended_graduation_date_that_does_not_fit_is_dropped(note):
+    assert not kept(title=f"Software Engineer Intern ({note})")
+
+
+def test_a_plus_before_the_internship_date_does_not_make_the_graduation_date_open_ended():
+    assert not kept(title="Software Engineer Intern, Class of 2027 + Summer 2027")
+
+
+def test_and_later_is_open_ended_in_the_description_too():
+    assert kept(description="Graduating in December 2027 and later.")
+
+
+@pytest.mark.parametrize("line", ["Graduating 12/2027/05/2028.", "Graduating 12/15/2027/05/15/2028."])
+def test_a_slash_between_two_graduation_dates_does_not_hide_the_second(line):
+    assert kept(description=line)
+
+
+@pytest.mark.parametrize("line", [
+    "This internship is offered in Summer & Fall 2027.", "This internship is offered in Summer 2026 & 2027.",
+    "This internship is offered in Summer — Fall 2027.",
+])
+def test_an_ampersand_or_long_dash_joins_internship_dates(line):
+    assert check(description=line)[0]["year_stated"] == "2027"
+
+
+@pytest.mark.parametrize("line", ["Graduating in May & August 2028.", "Graduating in May — August 2028."])
+def test_an_ampersand_or_long_dash_joins_graduation_dates(line):
+    assert kept(description=line)
+
+
+@pytest.mark.parametrize("note", [
+    "Class of 2027 & 2028", "Class of 2027 — 2028", "2028 & 2029 Grads", "2027&2028 Grads", "2027—2028 Grads",
+])
+def test_an_ampersand_or_long_dash_joins_graduation_years_in_the_title(note):
+    assert check(title=f"Software Engineer Intern ({note})")[0]["year_stated"] == "year not stated"
+
+
+@pytest.mark.parametrize("title", [
+    "Software Engineer Intern, Class of 2028 — Summer 2027", "Software Engineer Intern, Class of 2028 & Summer 2027",
+])
+def test_an_internship_year_after_a_long_dash_or_ampersand_still_counts(title):
+    assert check(title=title)[0]["year_stated"] == "2027"

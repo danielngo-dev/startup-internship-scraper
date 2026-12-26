@@ -61,7 +61,7 @@ MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", 
 MONTH = (r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?"
          r"|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)")
 SEASON = r"(?:spring|summer|fall|autumn|winter)"
-JOINED = r"\s*(?:(?:[/,–-]|or\b|and\b|to\b|through\b)\s*){1,2}"  # what links a list: "May, June, or July"
+JOINED = r"\s*(?:(?:[/,&–—-]|or\b|and\b|to\b|through\b)\s*){1,2}"  # what links a list: "May, June, or July"
 GRADUATING = words(r"graduat\w+|class of|degree (is )?expected|(degree )?completion date|complet\w+ (your|their|a) degree")
 
 
@@ -85,7 +85,12 @@ LATER = rf"(?:{YEAR + 1}|{YEAR + 2}|{YEAR + 3})"
 TITLE_GRADUATION = words(
     r"(?:class of|graduating(?: in)?|graduation(?: year| date)?|grad (?:year|date))\W*"
     rf"(?:{NAMES}20[2-3]\d(?:{JOINED}(?:{NAMES})?{LATER})?|20[2-3]\d(?:{JOINED}{LATER})?)"
-    rf"|(?:{NAMES})?20[2-3]\d(?:(?:[/–-]| or ){LATER})? (?:grads|graduates)|{NAMES}{LATER} grad"
+    rf"|(?:{NAMES})?20[2-3]\d(?:(?:[/&–—-]| or | & ){LATER})? (?:grads|graduates)|{NAMES}{LATER} grad"
+)
+# What can follow a graduation date in a title: "Class of 2027 or later", "Class of 2027+".
+# The plus in "Class of 2027 + Summer 2027" only links two dates.
+OPEN_ENDED = re.compile(
+    r"\+|\s+\+(?!\s*\w)|,?\s+(?:(?:or|and) (?:later|after|beyond|earlier|sooner|before|onwards?)|onwards?)\b", re.I
 )
 # "Applications open in Fall 2026" or "returning to school in Fall 2027"
 OTHER_EVENT = re.compile(
@@ -212,8 +217,9 @@ def graduation_window(line):
     # Only read what follows "graduating", and stop before any internship or job dates.
     text = re.split(r"\b(?:intern|available|availability|full[- ]time|start)", line[cue.start():], flags=re.I)[0]
 
-    ranges = [month_range(MONTHS[int(month) - 1], int(year))
-              for month, year in re.findall(r"\b(0?[1-9]|1[0-2])/(20[2-3]\d)\b", text)]
+    # "05/2028" or "05/15/2028". A number after "05/" is the day, not the month. One after "2027/" starts a new date.
+    ranges = [month_range(MONTHS[int(month) - 1], int(year)) for month, year in
+              re.findall(r"(?<!\b\d/)(?<!\b\d\d/)\b(0?[1-9]|1[0-2])/(?:(?:0?[1-9]|[12]\d|3[01])/)?(20[2-3]\d)\b", text)]
     name = rf"\b(?:{MONTH}|{SEASON})"
     dates = rf"((?:{name}{JOINED})*(?:{name}\s+(?:\d{{1,2}},?\s+|of\s+)?)?)(?<!/)\b(20[2-3]\d)\b"
     for names, year in re.findall(dates, text, re.I):  # "May, June, or July 2028" gives all three names
@@ -223,16 +229,18 @@ def graduation_window(line):
 
     start, end = min(first for first, _ in ranges), max(last for _, last in ranges)
     not_before = re.search(r"\bnot\b.*\bbefore\b|\bno (?:earlier|sooner)\b", line, re.I)
-    if not_before or words(r"or later|after|beyond|onwards?|at the earliest").search(text) or "+" in text:
+    if not_before or words(r"(?:or|and) later|after|beyond|onwards?|at the earliest").search(text) or "+" in text:
         end = FOREVER
-    elif words(r"before|by|no later than|or earlier|or sooner|prior to|until").search(text):
+    elif words(r"before|by|no later than|(?:or|and) (?:earlier|sooner)|prior to|until").search(text):
         start = 0
     return start, end
 
 
 def wrong_graduation(title, lines):
     title = " ".join(sentences(title))  # writes "2027/28" as "2027-2028"
-    lines = [f"graduating {phrase}" for phrase in TITLE_GRADUATION.findall(title)] + lines
+    for date in TITLE_GRADUATION.finditer(title):
+        open_ended = OPEN_ENDED.match(title, date.end())
+        lines = [f"graduating {date[0]}{open_ended[0] if open_ended else ''}"] + lines
     windows = [window for window in map(graduation_window, lines) if window]
     first, last = GRADUATION
     if windows and not any(start <= last and end >= first for start, end in windows):

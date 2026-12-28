@@ -524,7 +524,14 @@ def test_or_between_places_abroad_in_the_title_is_not_oregon():
 
 @pytest.mark.parametrize("location", [
     "Bend, OR", "Bend OR", "New York OR London", "London OR Portland, OR", "London OR Bend, OR", "Bend, OR OR London",
-    "Berkeley OR London",
+    "Berkeley OR London", "Toronto, CA OR Irvine, CA",
 ])
 def test_oregon_and_places_that_may_be_in_the_us_are_kept_next_to_or(location):
     assert kept(locations=[location])
+
+
+@pytest.mark.parametrize("place", [
+    "Berkeley OR London", "Bend OR London", "London OR Remote", "Toronto, CA OR Bend", "Austin OR London", "Bend, OR",
+])
+def test_a_title_with_one_place_that_may_be_in_the_us_is_kept(place):
+    assert kept(title=f"Software Engineer Intern - {place}", locations=["In-Office"])

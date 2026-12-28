@@ -312,12 +312,16 @@ def is_abroad(place):
     return not is_us(place) and bool(ABROAD.search(place))
 
 
+# "London OR Dublin" joins two places. After a comma, as in "Bend, OR", it is Oregon.
+OR_WORD = re.compile(r"(?<![,\s])\s+OR\s+(?=[A-Za-z])")
+
+
 def wrong_location(title, locations):
-    places = [place for text in locations for place in re.split(r"[;|•]|\bor\b", text) if place.strip()]
+    places = [place for text in locations for place in re.split(r"[;|•]|\bor\b", OR_WORD.sub(" or ", text)) if place.strip()]
     if any(is_us(place) for place in places):
         return None
     # The title helps when the location is vague, like "In-Office".
-    if is_abroad(title) or (places and all(is_abroad(place) for place in places)):
+    if all(is_abroad(part) for part in OR_WORD.split(title)) or (places and all(is_abroad(place) for place in places)):
         return "no location is in the US"
     return None
 

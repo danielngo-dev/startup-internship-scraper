@@ -509,3 +509,22 @@ def test_an_ampersand_or_long_dash_joins_graduation_years_in_the_title(note):
 ])
 def test_an_internship_year_after_a_long_dash_or_ampersand_still_counts(title):
     assert check(title=title)[0]["year_stated"] == "2027"
+
+
+# --- "OR" between two places is a word, not Oregon ---
+
+@pytest.mark.parametrize("location", ["London OR Dublin", "Poland OR Romania OR Dublin"])
+def test_or_between_places_abroad_is_not_oregon(location):
+    assert not kept(locations=[location])
+
+
+def test_or_between_places_abroad_in_the_title_is_not_oregon():
+    assert not kept(title="Software Engineer Intern - London OR Dublin", locations=["In-Office"])
+
+
+@pytest.mark.parametrize("location", [
+    "Bend, OR", "Bend OR", "New York OR London", "London OR Portland, OR", "London OR Bend, OR", "Bend, OR OR London",
+    "Berkeley OR London",
+])
+def test_oregon_and_places_that_may_be_in_the_us_are_kept_next_to_or(location):
+    assert kept(locations=[location])

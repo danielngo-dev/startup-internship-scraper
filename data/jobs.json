@@ -1,5 +1,18 @@
 [
   {
+    "id": "greenhouse:brex:8936403002",
+    "company": "Brex",
+    "industry": "fintech",
+    "title": "Software Engineer, Intern (Summer 2027)",
+    "role_type": "software",
+    "location": "San Francisco, California, United States",
+    "url": "https://www.brex.com/careers/8936403002?gh_jid=8936403002",
+    "first_seen": "2027-01-02T20:05:02Z",
+    "year_stated": "2027",
+    "open": true,
+    "source": "greenhouse"
+  },
+  {
     "id": "greenhouse:figureai:4736958006",
     "company": "Figure AI",
     "industry": "ai",
